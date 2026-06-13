@@ -1,0 +1,80 @@
+// Prisma Schema for Client Issue Tracker (Supabase PostgreSQL Connection)
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  name         String
+  role         String         // 'CLIENT' | 'MANAGER'
+  password     String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  websites     Website[]
+  issues       Issue[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Website {
+  id          String   @id @default(uuid())
+  name        String
+  url         String
+  status      String   @default("UNKNOWN") // 'ONLINE' | 'DEGRADED' | 'DOWN' | 'UNKNOWN'
+  lastChecked DateTime @default(now()) @map("last_checked")
+  clientId    String?  @map("client_id")
+  client      User?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  issues      Issue[]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("websites")
+}
+
+model Issue {
+  id             String          @id @default(uuid())
+  title          String
+  description    String
+  category       String          // 'BUG' | 'FEEDBACK' | 'SUGGESTION' | 'IMPROVEMENT'
+  severity       String          // 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+  status         String          @default("OPEN") // 'OPEN' | 'IN_REVIEW' | 'IN_PROGRESS' | 'WAITING_FOR_CLIENT' | 'RESOLVED' | 'CLOSED'
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  websiteId      String          @map("website_id")
+  website        Website         @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  clientId       String          @map("client_id")
+  client         User            @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  timelineEvents TimelineEvent[]
+
+  @@map("issues")
+}
+
+model TimelineEvent {
+  id         String   @id @default(uuid())
+  issueId    String   @map("issue_id")
+  issue      Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  type       String   // 'CREATED' | 'STATUS_CHANGE' | 'SEVERITY_CHANGE' | 'COMMENT' | 'AI_ASSIST'
+  message    String
+  actorName  String   @map("actor_name")
+  actorRole  String   @map("actor_role") // 'CLIENT' | 'MANAGER' | 'SYSTEM'
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("timeline_events")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notifications")
+}
